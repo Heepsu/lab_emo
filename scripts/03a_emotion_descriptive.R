@@ -75,6 +75,57 @@ plot_emotion_means <- function(df, plot_title = "") {
 print(plot_emotion_means(video_means_uni, ""))
 print(plot_emotion_means(video_means_bi, ""))
 
+# --- # 
+
+library(dplyr)
+library(ggplot2)
+library(stringr)
+
+calm_aroused_grouped <- data %>%
+  filter(
+    str_squish(str_to_lower(Object.Name)) %>%
+      str_detect("calm.*arous|arous.*calm")
+  ) %>%
+  mutate(
+    Env_Group = case_when(
+      str_detect(Environment, regex("nat", ignore_case = TRUE)) ~ "Nature",
+      str_detect(Environment, regex("cit", ignore_case = TRUE)) ~ "City",
+      TRUE ~ NA_character_
+    )
+  ) %>%
+  filter(!is.na(Env_Group)) %>%
+  mutate(Env_Group = factor(Env_Group, levels = c("Nature", "City"))) %>%
+  group_by(Object.Name, Env_Group, Choice) %>%
+  summarise(mean_response = mean(Response, na.rm = TRUE), .groups = "drop")
+
+plot_calm_aroused_density <- ggplot(
+  calm_aroused_grouped,
+  aes(x = mean_response, fill = Env_Group, color = Env_Group)
+) +
+  geom_density(
+    alpha = 0.45,
+    linewidth = 0.9,
+    adjust = 1
+  ) +
+  scale_x_continuous(limits = c(1, 9), breaks = 1:9) +
+  scale_fill_brewer(palette = "Set2") +
+  scale_color_brewer(palette = "Set2") +
+  labs(
+    x = "Mean Rating / Video",
+    y = "Density",
+    fill = "Environment",
+    color = "Environment"
+  ) +
+  theme_classic(base_size = 14, base_family = "sans") +
+  theme(
+    panel.border = element_rect(color = "black", fill = NA, linewidth = 0.7),
+    axis.line = element_blank(),
+    panel.grid.major.y = element_line(color = "grey85", linewidth = 0.5, linetype = "dashed"),
+    legend.position = "bottom",
+    strip.background = element_rect(fill = NA, color = "black", linewidth = 0.7)
+  )
+
+print(plot_calm_aroused_density)
 
 # --- PLOT VIDEO MEANS --- # 
 
