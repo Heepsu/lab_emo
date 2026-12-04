@@ -79,4 +79,107 @@ ggplot(head_to_head, aes(x = loser, y = winner, fill = head_to_head_win_rate)) +
   )
 
 
+###
 
+library(dplyr)
+library(tidyr)
+library(ggplot2)
+library(forcats)
+
+# Count how often each stimulus appeared as an option (in either videoset1 or videoset2)
+appearances <- unique_choices %>%
+  pivot_longer(
+    cols = c(videoset1, videoset2),
+    names_to = "slot",
+    values_to = "stimulus"
+  ) %>%
+  count(stimulus, name = "n_shown")
+
+# Count how often each stimulus was chosen
+picks <- unique_choices %>%
+  count(Choice, name = "n_picked") %>%
+  rename(stimulus = Choice)
+
+# Combine and calculate selection rate
+stimulus_summary <- appearances %>%
+  left_join(picks, by = "stimulus") %>%
+  mutate(
+    n_picked = replace_na(n_picked, 0L),
+    pick_rate = n_picked / n_shown
+  ) %>%
+  arrange(desc(pick_rate))
+
+expected_rate <- mean(stimulus_summary$pick_rate, na.rm = TRUE)
+
+ggplot(stimulus_summary, aes(x = pick_rate, y = fct_reorder(stimulus, pick_rate))) +
+  geom_vline(xintercept = expected_rate, linetype = "dashed", color = "gray40") +
+  geom_segment(aes(x = 0, xend = pick_rate, yend = stimulus), color = "gray70") +
+  geom_point(aes(size = n_shown), color = "#2B6CB0") +
+  geom_text(
+    aes(label = paste0(n_picked, "/", n_shown)),
+    hjust = -0.2,
+    size = 3,
+    color = "gray25"
+  ) +
+  scale_x_continuous(
+    labels = scales::percent_format(accuracy = 1),
+    limits = c(0, max(stimulus_summary$pick_rate, na.rm = TRUE) * 1.18)
+  ) +
+  labs(
+    title = "Selection Rate by Specific Stimulus",
+    subtitle = "Labels show picked / shown counts; dashed line shows mean selection rate",
+    x = "Selection Rate (% of appearances chosen)",
+    y = "Stimulus (Choice)",
+    size = "Times Shown"
+  ) +
+  theme_minimal(base_size = 12) +
+  theme(panel.grid.major.y = element_blank())
+
+participant_reach <- unique_choices %>%
+  group_by(stimulus = Choice) %>%
+  summarise(
+    n_picked = n(),
+    n_participants = n_distinct(Participant.Public.ID),
+    .groups = "drop"
+  ) %>%
+  arrange(desc(n_picked))
+
+###
+
+unique_choices %>%
+  count(Participant.Public.ID, name = "n_trials") %>%
+  count(n_trials, name = "n_participants")
+
+### 
+
+unique_choices %>%
+  count(Participant.Public.ID, name = "n_trials") %>%
+  summary()
+
+###
+
+subj_stim_rates <- unique_choices %>%
+  pivot_longer(
+    cols = c(videoset1, videoset2),
+    names_to = "slot",
+    values_to = "stimulus"
+  ) %>%
+  mutate(picked = as.integer(stimulus == Choice)) %>%
+  group_by(Participant.Public.ID, stimulus) %>%
+  summarise(
+    n_shown = n(),
+    n_picked = sum(picked, na.rm = TRUE),
+    subj_rate = n_picked / n_shown,
+    .groups = "drop"
+  )
+
+stimulus_summary <- subj_stim_rates %>%
+  group_by(stimulus) %>%
+  summarise(
+    n_participants = n(),
+    total_shown = sum(n_shown),
+    total_picked = sum(n_picked),
+    mean_subj_rate = mean(subj_rate, na.rm = TRUE),
+    .groups = "drop"
+  ) %>%
+  arrange(desc(mean_subj_rate))

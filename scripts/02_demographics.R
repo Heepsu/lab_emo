@@ -35,3 +35,5 @@ print(unique_participants)
 
 saveRDS(data_questionnaire, file = here("data", "preprocessed", "demographics.rds"))
 rm(datalist_questionnaire, data_questionnaire, paths_questionnaire, idx, unique_participants, file_path)
+
+
